@@ -2,7 +2,7 @@
 
 Enterprise Document Intelligence System (EDIS) lets users build a document knowledge base, ask questions with page citations, generate summaries, and compare document versions. The workspace also supports general chat and human review of generated analysis and comparison results.
 
-![EDIS end-to-end architecture](edis_end_to_end_architecture.png)
+![EDIS end-to-end architecture](../images/01-edis-end-to-end-architecture.png)
 
 ## System components
 
