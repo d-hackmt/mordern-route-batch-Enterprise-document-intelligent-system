@@ -103,6 +103,35 @@ This lets GitHub put your app on AWS. No password or key is needed.
 7. Click **Next**. Do not tick any policy. Click **Next**.
 8. Role name: `edis-github-deploy`. Click **Create role**.
 
+**Part B2: fix the trust policy (do not skip, this caused the "Not authorized" error)**
+
+The wizard writes the repo name in the old style. This GitHub account sends it with ID numbers, so the sign-in is refused. Fix it once:
+
+1. Open the role `edis-github-deploy` -> **Trust relationships** tab -> **Edit trust policy**.
+2. Find the line that starts with `"token.actions.githubusercontent.com:sub"`.
+3. Replace that whole line with this (keep the comma rules as they were):
+
+```json
+"token.actions.githubusercontent.com:sub": "repo:d-hackmt@113240252/mordern-route-batch-Enterprise-document-intelligent-system@1477315855:*"
+```
+
+4. If the line sits under `"StringEquals"`, leave it there but make sure the value ends with `:*` **and** move the line under `"StringLike"` (a `*` only works in `StringLike`). The final policy looks like this:
+
+```json
+"Condition": {
+  "StringEquals": {
+    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+  },
+  "StringLike": {
+    "token.actions.githubusercontent.com:sub": "repo:d-hackmt@113240252/mordern-route-batch-Enterprise-document-intelligent-system@1477315855:*"
+  }
+}
+```
+
+5. Click **Update policy**.
+
+Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315855` is the repository ID. If you use a different GitHub account or repo, find your own numbers: run the workflow once and look at the red error, or open `https://api.github.com/users/<owner>` and `https://api.github.com/repos/<owner>/<repo>` in a browser and read the `"id"` (works for public repos). The first line of `sub` always has the form `repo:<owner>@<owner-id>/<repo>@<repo-id>:*`.
+
 **Part C: give it permissions**
 1. Open the role `edis-github-deploy`. Click **Add permissions** -> **Create inline policy** -> **JSON** tab.
 2. Delete what is there. Paste this (change `<ACCOUNT_ID>` in **two** places):
@@ -302,7 +331,9 @@ This lets GitHub put your app on AWS. No password or key is needed.
 
 | Problem | What to do |
 | --- | --- |
-| GitHub workflow says "Not authorized to perform sts:AssumeRoleWithWebIdentity" | Check the GitHub role: the organization, repository and branch must match exactly. Check the `AWS_ROLE_ARN` variable. |
+| GitHub workflow says "Not authorized to perform sts:AssumeRoleWithWebIdentity" | Almost always the `sub` line in the role's trust policy. GitHub sends `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:...` (with ID numbers), but the wizard writes it without the numbers. Do step **Part B2** in 1.3. Also check the `AWS_ROLE_ARN` variable is the full role ARN and is a **Variable**, not a Secret. |
+| "403 Forbidden" when pushing the image (the image built fine) | The ECR line in the role's `edis-deploy-policy` points to the wrong region or account. It must read `arn:aws:ecr:eu-north-1:<ACCOUNT_ID>:repository/edis`. Fix it in IAM -> role `edis-github-deploy` -> policy `edis-deploy-policy`, then run the workflow again. Same check for `edis-read-secret` (secret ARN region). |
+| "The repository with name 'edis' does not exist" when pushing the image | The ECR repo is missing, or it was created in a different region than `AWS_REGION` in `deploy.yml`. Create `edis` in the same region (eu-north-1). |
 | Task keeps stopping | ECS -> task -> **Logs** tab, and the "Stopped reason". Most often the secret ARN in the task definition is wrong. |
 | "ResourceInitializationError ... secrets" | The secret ARN is wrong, or step 1.2 (the `edis-read-secret` policy) was skipped. |
 | Cannot open the page | Check the security group `edis-app-sg` allows port 8080, and the task has a Public IP. |
