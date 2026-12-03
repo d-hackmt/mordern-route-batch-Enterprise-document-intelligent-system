@@ -117,12 +117,27 @@ $env:PYTHON_DOTENV_DISABLED = "1"
 - The `Dockerfile` installs dependencies with uv (`uv pip install -r requirements.txt` on `python:3.12-slim-bookworm`).
 - `.github/workflows/ci.yml` also uses uv (`astral-sh/setup-uv`) and runs lint, tests, security scans and a Docker build on every push.
 
-## 8. Before deploying to AWS
+## 8. AWS deployment (already done once)
 
-CI passing does not cover these. They apply to an ECS Fargate deployment:
+The app runs on AWS in region **eu-north-1 (Stockholm)**. The full click-by-click guide is [deploy/AWS_CONSOLE_SETUP.md](deploy/AWS_CONSOLE_SETUP.md). The short version:
 
-1. Keep `APP_ENV=development` (see step 3), or the login pages stop working.
-2. Accounts, chats, reports and the vector index live on local disk (`/app/output`). Use an EFS volume mounted there and run **exactly one task**.
-3. Behind a load balancer, start uvicorn with `--forwarded-allow-ips="*"` (or set `FORWARDED_ALLOW_IPS`). Otherwise cookies miss the `Secure` flag and all users share one rate-limit bucket.
-4. `.env` is not inside the image. Provide `GROQ_API_KEY`, `HF_TOKEN` and the other keys through Secrets Manager or task environment variables.
-5. Set the load balancer health check to `/api/health` on port 8080.
+```
+git push to main
+  -> Python CI (.github/workflows/ci.yml): lint, tests, security scan, docker build
+  -> Deploy to AWS ECS (.github/workflows/deploy.yml): starts only if CI passed
+       -> signs in to AWS with OIDC (no stored keys)
+       -> builds the image and pushes it to ECR (repo: edis)
+       -> ECS Fargate runs it (cluster: edis-cluster, service: edis-service)
+  Secrets (GROQ_API_KEY, HF_TOKEN) -> AWS Secrets Manager (edis/prod)
+  Logs -> CloudWatch log group /ecs/edis
+```
+
+Things to know:
+
+1. Keep `APP_ENV=development`, or the login pages stop working.
+2. There is **one task and no disk volume**. Accounts, chats and uploaded files are erased whenever the task restarts or is redeployed. This is fine for a one-time class demo.
+3. There is no load balancer. The app is reached at `http://<task-public-ip>:8080`, and the IP changes after every deploy.
+4. `.env` is not in the image. The keys come from Secrets Manager. The task definition lives in `deploy/task-definition.json`.
+5. The GitHub role trust policy needs the owner and repo **ID numbers** in its `sub` line (see Part B2 in the AWS guide). Without them the sign-in fails with "Not authorized".
+6. Every IAM policy, the ECR repo, the secret and the log group must be in the **same region** as `AWS_REGION` in `deploy.yml`.
+7. After the class, delete everything using Step 7 of the AWS guide.

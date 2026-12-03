@@ -197,7 +197,7 @@ Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315
 
 ### 3.1 Save your API keys
 
-1. Search **Secrets Manager** -> **Store a new secret**.
+1. Check the region (top right) says **Stockholm eu-north-1**. Search **Secrets Manager** -> **Store a new secret**.
 2. Secret type: **Other type of secret**.
 3. Add two rows (click **Add row** for the second):
 
@@ -233,7 +233,7 @@ Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315
 
 1. Open the file `deploy/task-definition.json` in the project.
 2. Replace `<ACCOUNT_ID>` with your 12-digit number (it appears 3 times).
-3. Replace `<SECRET_ARN>` with your secret ARN (it appears 2 times).
+3. Replace `<SECRET_ARN>` with your secret ARN (it appears 2 times). **Copy the whole ARN. It must start with `arn:aws:secretsmanager:eu-north-1:`.** If the word `arn:` is missing at the start, ECS shows a Systems Manager error when you create the task definition. Remove the `<` and `>` brackets too.
 4. Save. Then commit and push to GitHub (include `deploy/` and `.github/workflows/deploy.yml`).
 
 ### 4.2 Tell GitHub your settings
@@ -278,15 +278,16 @@ Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315
 3. Task definition family: **edis**. Revision: the latest.
 4. Service name: `edis-service`.
 5. Desired tasks: **1**.
-6. Open **Deployment options**:
+6. In **Service details**, find **Availability Zone rebalancing** and **turn it OFF**. If you leave it on, the next step shows a red error ("max running tasks value must be greater than 100").
+7. Open **Deployment options**:
    - Minimum running tasks: **0**
    - Maximum running tasks: **100**
-7. Open **Networking**:
+8. Open **Networking**:
    - Keep the default VPC and subnets.
    - Security group: remove the default one and choose **edis-app-sg**.
    - Public IP: **Turned on**.
-8. Do not add a load balancer. Click **Create**.
-9. Wait 3 to 5 minutes until the service shows 1 task **Running**.
+9. Do not add a load balancer. Click **Create**.
+10. Wait 3 to 5 minutes until the service shows 1 task **Running**.
 
 ---
 
@@ -308,6 +309,8 @@ Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315
 - **The IP changes after every deploy.** Copy the new one from the task page.
 - **The link is `http`, not `https`.** This is fine for a short class. Do not enter real personal data.
 - **Data is not kept.** If the app restarts or you deploy again, accounts and uploaded files are erased.
+- **If AWS pages show "Signature not yet current"**, your computer clock is more than 5 minutes off. In Windows: Settings -> Time & language -> Date & time -> **Sync now**. Do this before you start, or some AWS pages (like CloudWatch log streams) will fail. The logs also show in ECS -> service -> **Logs** tab.
+- **The very first push after the service exists** is the first time GitHub updates ECS for real (before that it only pushed the image). Watch the "Deploy to ECS" step on that run. The task is replaced, so the public IP changes.
 - **First answer is slow.** The app downloads a small AI model the first time.
 - **Everyone uses your Groq key.** Many students at once may hit Groq's limit. Test with a few first.
 
@@ -335,6 +338,9 @@ Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315
 | "403 Forbidden" when pushing the image (the image built fine) | The ECR line in the role's `edis-deploy-policy` points to the wrong region or account. It must read `arn:aws:ecr:eu-north-1:<ACCOUNT_ID>:repository/edis`. Fix it in IAM -> role `edis-github-deploy` -> policy `edis-deploy-policy`, then run the workflow again. Same check for `edis-read-secret` (secret ARN region). |
 | "The repository with name 'edis' does not exist" when pushing the image | The ECR repo is missing, or it was created in a different region than `AWS_REGION` in `deploy.yml`. Create `edis` in the same region (eu-north-1). |
 | Task keeps stopping | ECS -> task -> **Logs** tab, and the "Stopped reason". Most often the secret ARN in the task definition is wrong. |
-| "ResourceInitializationError ... secrets" | The secret ARN is wrong, or step 1.2 (the `edis-read-secret` policy) was skipped. |
+| "ResourceInitializationError ... AccessDeniedException ... not authorized to perform secretsmanager:GetSecretValue" | The role `edis-task-execution-role` cannot read the secret. Open its policy `edis-read-secret` and check the Resource line says `eu-north-1` (not another region) and your real 12-digit account number. Save, then ECS -> service -> **Update** -> tick **Force new deployment**. |
+| "The Systems Manager parameter name specified for secret ... is invalid" when creating the task definition | The `valueFrom` lines in the JSON do not start with `arn:`. Each must look like `arn:aws:secretsmanager:eu-north-1:<ACCOUNT_ID>:secret:edis/prod-XXXXXX:GROQ_API_KEY::`. |
+| "The max running tasks value must be greater than 100 when Availability Zone rebalancing is turned on" | Turn **Availability Zone rebalancing OFF** in the service form (Step 5.3). |
+| Other "ResourceInitializationError ... secrets" | The secret ARN is wrong, or step 1.2 (the `edis-read-secret` policy) was skipped. |
 | Cannot open the page | Check the security group `edis-app-sg` allows port 8080, and the task has a Public IP. |
 | Page opens but errors on chat | Look at the CloudWatch logs. A missing or wrong API key shows there. |

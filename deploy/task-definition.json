@@ -24,8 +24,8 @@
         { "name": "AUTH_ATTEMPTS_PER_MINUTE", "value": "300" }
       ],
       "secrets": [
-        { "name": "GROQ_API_KEY", "valueFrom": "aws:secretsmanager:eu-north-1:722751973687:secret:edis/prod-ITbwv3:GROQ_API_KEY::" },
-        { "name": "HF_TOKEN", "valueFrom": "aws:secretsmanager:eu-north-1:722751973687:secret:edis/prod-ITbwv3:HF_TOKEN::" }
+        { "name": "GROQ_API_KEY", "valueFrom": "arn:aws:secretsmanager:eu-north-1:722751973687:secret:edis/prod-ITbwv3:GROQ_API_KEY::" },
+        { "name": "HF_TOKEN", "valueFrom": "arn:aws:secretsmanager:eu-north-1:722751973687:secret:edis/prod-ITbwv3:HF_TOKEN::" }
       ],
       "healthCheck": {
         "command": [

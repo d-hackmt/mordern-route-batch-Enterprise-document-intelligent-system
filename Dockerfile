@@ -21,6 +21,8 @@ RUN uv pip install -r requirements.txt
 
 COPY app/ ./app/
 COPY documents/ ./documents/
+# The /docs page renders this file; without it the page returns a 500 error.
+COPY README.md ./README.md
 
 RUN groupadd --gid 10001 edis \
     && useradd --uid 10001 --gid edis --create-home edis \
