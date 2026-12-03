@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AWS_REGION: ap-south-1
+  AWS_REGION: eu-north-1
   # Set these in GitHub: Settings > Secrets and variables > Actions > Variables
   ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
   ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
@@ -36,24 +36,6 @@ jobs:
         with:
           ref: ${{ env.IMAGE_TAG }}
           persist-credentials: false
-
-      # TEMPORARY: prints the OIDC "sub" claim GitHub sends, to compare with the AWS trust policy.
-      # Remove this step once sign-in works.
-      - name: Debug - show OIDC claims
-        run: |
-          python3 - <<'PY'
-          import os, json, base64, urllib.request
-          req = urllib.request.Request(
-              os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=sts.amazonaws.com",
-              headers={"Authorization": "bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]},
-          )
-          token = json.load(urllib.request.urlopen(req))["value"]
-          payload = token.split(".")[1]
-          payload += "=" * (-len(payload) % 4)
-          claims = json.loads(base64.urlsafe_b64decode(payload))
-          for k in ("sub", "aud", "iss", "repository", "ref", "event_name"):
-              print(f"{k} = {claims.get(k)}")
-          PY
 
       - name: Sign in to AWS
         uses: aws-actions/configure-aws-credentials@v6.3.2

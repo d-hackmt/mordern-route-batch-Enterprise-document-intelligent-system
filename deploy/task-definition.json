@@ -12,7 +12,7 @@
   "containerDefinitions": [
     {
       "name": "edis",
-      "image": "722751973687.dkr.ecr.ap-south-1.amazonaws.com/edis:latest",
+      "image": "722751973687.dkr.ecr.eu-north-1.amazonaws.com/edis:latest",
       "essential": true,
       "portMappings": [
         { "containerPort": 8080, "protocol": "tcp" }
@@ -41,7 +41,7 @@
         "logDriver": "awslogs",
         "options": {
           "awslogs-group": "/ecs/edis",
-          "awslogs-region": "ap-south-1",
+          "awslogs-region": "eu-north-1",
           "awslogs-stream-prefix": "ecs"
         }
       }

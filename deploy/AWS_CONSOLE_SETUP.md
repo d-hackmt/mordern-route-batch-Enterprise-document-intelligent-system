@@ -2,7 +2,7 @@
 
 Follow the steps in order. Do not skip any. Everything is done by clicking in the AWS website (console).
 
-**Always use region: Asia Pacific (Mumbai) `ap-south-1`.**
+**Always use region: Europe (Stockholm) `eu-north-1`.**
 Look at the top right of the AWS page. If it shows another region, change it before you do anything.
 
 ## The plan in one picture
@@ -75,7 +75,7 @@ This role lets AWS download your app, read your secret and write logs.
     {
       "Effect": "Allow",
       "Action": "secretsmanager:GetSecretValue",
-      "Resource": "arn:aws:secretsmanager:ap-south-1:<ACCOUNT_ID>:secret:edis/prod-*"
+      "Resource": "arn:aws:secretsmanager:eu-north-1:<ACCOUNT_ID>:secret:edis/prod-*"
     }
   ]
 }
@@ -127,7 +127,7 @@ This lets GitHub put your app on AWS. No password or key is needed.
         "ecr:CompleteLayerUpload",
         "ecr:PutImage"
       ],
-      "Resource": "arn:aws:ecr:ap-south-1:<ACCOUNT_ID>:repository/edis"
+      "Resource": "arn:aws:ecr:eu-north-1:<ACCOUNT_ID>:repository/edis"
     },
     {
       "Effect": "Allow",
@@ -179,7 +179,7 @@ This lets GitHub put your app on AWS. No password or key is needed.
 
 4. Click **Next**. Secret name: `edis/prod`. Click **Next**, then **Next**, then **Store**.
 5. Click the secret `edis/prod` in the list. **Copy the Secret ARN.** It looks like
-   `arn:aws:secretsmanager:ap-south-1:123456789012:secret:edis/prod-AbC123`. Save it. This is your **secret ARN**.
+   `arn:aws:secretsmanager:eu-north-1:123456789012:secret:edis/prod-AbC123`. Save it. This is your **secret ARN**.
 
 ### 3.2 Make the log folder
 
