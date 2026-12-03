@@ -318,6 +318,8 @@ Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315
 
 ## Step 7. Delete everything (after the class)
 
+**Full step-by-step guide: [CLEANUP_DEPLOYMENT.md](CLEANUP_DEPLOYMENT.md).** Short version below. Note: deleting IAM does **not** delete the other resources. Delete each one by hand, and delete IAM last.
+
 1. **Stop the bill first:** ECS -> `edis-cluster` -> `edis-service` -> **Update** -> set desired tasks to **0** -> **Update**.
 2. Then delete these (in any order):
    - ECS: delete the service, then the cluster. In **Task definitions**, deregister all `edis` versions.
