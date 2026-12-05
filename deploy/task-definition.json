@@ -8,11 +8,11 @@
     "cpuArchitecture": "X86_64",
     "operatingSystemFamily": "LINUX"
   },
-  "executionRoleArn": "arn:aws:iam::722751973687:role/edis-task-execution-role",
+  "executionRoleArn": "arn:aws:iam::722751973687:role/edis-task-execution-role-v1",
   "containerDefinitions": [
     {
       "name": "edis",
-      "image": "722751973687.dkr.ecr.eu-north-1.amazonaws.com/edis:latest",
+      "image": "722751973687.dkr.ecr.eu-north-1.amazonaws.com/edis-v1:latest",
       "essential": true,
       "portMappings": [
         { "containerPort": 8080, "protocol": "tcp" }
@@ -40,7 +40,7 @@
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
-          "awslogs-group": "/ecs/edis",
+          "awslogs-group": "/ecs/edis-v1",
           "awslogs-region": "eu-north-1",
           "awslogs-stream-prefix": "ecs"
         }
