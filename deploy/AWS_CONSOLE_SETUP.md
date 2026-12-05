@@ -63,7 +63,7 @@ This role lets AWS download your app, read your secret and write logs.
 
 1. IAM -> **Roles** -> **Create role**.
 2. Choose **AWS service**. Under "Use case" pick **Elastic Container Service**, then choose **Elastic Container Service Task**. Click **Next**.
-3. Search and tick **AmazonECSTaskExecutionRolePolicy**. Click **Next**.
+3. Search and tick **AmazonECSTaskExecutionRolePolicy** (**do not skip this**: without it ECS cannot pull the image or write logs). Click **Next**.
 4. Role name: `edis-task-execution-role`. Click **Create role**.
 5. Open the role you just made. Click **Add permissions** -> **Create inline policy**.
 6. Click the **JSON** tab. Delete what is there. Paste this (change `<ACCOUNT_ID>` to your number):
@@ -382,6 +382,7 @@ For this project the numbers are `113240252` (owner `d-hackmt`) and `1477315855`
 | "ResourceInitializationError ... AccessDeniedException ... not authorized to perform secretsmanager:GetSecretValue" | The role `edis-task-execution-role` cannot read the secret. Open its policy `edis-read-secret` and check the Resource line says `eu-north-1` (not another region) and your real 12-digit account number. Save, then ECS -> service -> **Update** -> tick **Force new deployment**. |
 | "The Systems Manager parameter name specified for secret ... is invalid" when creating the task definition | The `valueFrom` lines in the JSON do not start with `arn:`. Each must look like `arn:aws:secretsmanager:eu-north-1:<ACCOUNT_ID>:secret:edis/prod-XXXXXX:GROQ_API_KEY::`. |
 | "The max running tasks value must be greater than 100 when Availability Zone rebalancing is turned on" | Turn **Availability Zone rebalancing OFF** in the service form (Step 5.3). |
+| "unable to pull secrets or registry auth ... not authorized to perform ecr:GetAuthorizationToken" | The execution role is missing the AWS policy **AmazonECSTaskExecutionRolePolicy**. IAM -> Roles -> your execution role -> **Add permissions** -> **Attach policies** -> tick it. Then ECS -> service -> **Update service** -> **Force new deployment**. After this the role should have 2 policies: that one and the inline secret-read policy. |
 | Other "ResourceInitializationError ... secrets" | The secret ARN is wrong, or step 1.2 (the `edis-read-secret` policy) was skipped. |
 | Cannot open the page | Check the security group `edis-app-sg` allows port 8080, and the task has a Public IP. |
 | Page opens but errors on chat | Look at the CloudWatch logs. A missing or wrong API key shows there. |
