@@ -117,27 +117,48 @@ $env:PYTHON_DOTENV_DISABLED = "1"
 - The `Dockerfile` installs dependencies with uv (`uv pip install -r requirements.txt` on `python:3.12-slim-bookworm`).
 - `.github/workflows/ci.yml` also uses uv (`astral-sh/setup-uv`) and runs lint, tests, security scans and a Docker build on every push.
 
-## 8. AWS deployment (already done once)
+## 8. AWS deployment (read this before touching AWS or the deploy files)
 
-The app runs on AWS in region **eu-north-1 (Stockholm)**. The full click-by-click guide is [deploy/AWS_CONSOLE_SETUP.md](deploy/AWS_CONSOLE_SETUP.md). The short version:
+State as of **2026-12-05**. Region: **eu-north-1 (Stockholm)**, account `722751973687`. Everything is done by clicking in the AWS console (no CLI).
+
+### 8.1 What exists and which guide to use
+
+| File | What it is |
+| --- | --- |
+| `deploy/AWS_CONSOLE_SETUP_v2.md` | **The guide to show students.** Same steps as the original, but every AWS name ends in `-v2` (so nothing says "already exists"), plus a "Before you push" checklist. |
+| `deploy/AWS_CONSOLE_SETUP.md` | The original guide (names without a suffix). Keep as the reference. |
+| `deploy/CLEANUP_DEPLOYMENT.md` | Deletes everything. **Deleting IAM does not delete other resources**; delete each by hand, IAM last. Add the `-v2` suffix to names when cleaning up the v2 set. |
+| `deploy/task-definition.json` | ECS task definition rendered by the CD workflow. **Currently holds the `-v1` values** (role `edis-task-execution-role-v1`, image `edis-v1`, secret `edis/prod-v1-...`). For a v2 run change role, image, both secret ARNs and the log group to `-v2`. The log-group line (`awslogs-group`) was still `/ecs/edis` at last check: it must match an existing log group. Family and container name stay `edis`. |
+| `.github/workflows/ci.yml` / `deploy.yml` | CI (lint, tests, security, docker build) then CD (OIDC login, build, push to ECR, deploy to ECS). CD runs only after CI succeeds (`workflow_run`) or by hand. |
+| `videos/01 app demos/`, `videos/02 deployment demos/` | Demo videos: app features; then LLMOps explainer, live AWS walkthrough, and AWS cleanup. |
 
 ```
 git push to main
-  -> Python CI (.github/workflows/ci.yml): lint, tests, security scan, docker build
-  -> Deploy to AWS ECS (.github/workflows/deploy.yml): starts only if CI passed
-       -> signs in to AWS with OIDC (no stored keys)
-       -> builds the image and pushes it to ECR (repo: edis)
-       -> ECS Fargate runs it (cluster: edis-cluster, service: edis-service)
-  Secrets (GROQ_API_KEY, HF_TOKEN) -> AWS Secrets Manager (edis/prod)
-  Logs -> CloudWatch log group /ecs/edis
+  -> Python CI (ci.yml): lint, tests, security scan, docker build
+  -> Deploy to AWS ECS (deploy.yml): only if CI passed
+       -> OIDC sign-in to AWS (no stored keys), build image, push to ECR
+       -> ECS Fargate runs it (one task, public IP, no load balancer)
+  Secrets (GROQ_API_KEY, HF_TOKEN) -> Secrets Manager;  logs -> CloudWatch
 ```
 
-Things to know:
+Deployment history, so you are not surprised: the first (unsuffixed) set was deployed, demoed and **fully deleted** (the old secret `edis/prod` stays reserved for 7 days after deletion, which is why the `-v1`/`-v2` names exist). The user then deployed the `-v1` set by hand and it ran healthy (app reached at `http://<task-public-ip>:8080`, the IP changes on every redeploy). The workflow "Deploy to AWS ECS" was **disabled in GitHub** during cleanup; re-enable it (Actions tab) before expecting CD to run.
+
+### 8.2 Things that went wrong once (all are in the guide's troubleshooting table)
+
+1. **"Not authorized to perform sts:AssumeRoleWithWebIdentity"**: the role trust policy `sub` must include the owner and repo **ID numbers**: `repo:d-hackmt@113240252/mordern-route-batch-Enterprise-document-intelligent-system@1477315855:*` (look them up beforehand at `https://api.github.com/repos/OWNER/REPO`; the guide explains how). The AWS wizard writes the name without numbers, which does not match.
+2. **403 on the ECR push / secret access denied**: IAM policy ARNs had the wrong region. Region must be `eu-north-1` everywhere.
+3. **"unable to pull secrets or registry auth ... ecr:GetAuthorizationToken"**: the execution role was missing the AWS managed policy `AmazonECSTaskExecutionRolePolicy`. The role needs **two** policies: that one and the inline secret-read policy.
+4. **Secret `valueFrom` must start with `arn:`**, otherwise ECS reports a Systems Manager error.
+5. **Service form**: turn **Availability Zone rebalancing OFF**, or Max running tasks must be above 100.
+6. **Log group must exist** and match `awslogs-group` in the task definition, or the task will not start.
+7. **`/docs` returned 500 on AWS** because the Dockerfile did not copy `README.md` (the page renders it). Fixed: `COPY README.md ./README.md`.
+8. **PC clock**: the user's PC drifted about 5.7 minutes ahead of AWS and many AWS pages failed with "Signature not yet current" (IAM, CloudWatch). Sync the clock first (Windows: Settings > Time & language > Date & time > Sync now). A check script is simple: compare the `Date` header of `https://sts.eu-north-1.amazonaws.com` with local UTC; it must be within a few seconds.
+
+### 8.3 App facts that matter for the deployment
 
 1. Keep `APP_ENV=development`, or the login pages stop working.
-2. There is **one task and no disk volume**. Accounts, chats and uploaded files are erased whenever the task restarts or is redeployed. This is fine for a one-time class demo.
-3. There is no load balancer. The app is reached at `http://<task-public-ip>:8080`, and the IP changes after every deploy.
-4. `.env` is not in the image. The keys come from Secrets Manager. The task definition lives in `deploy/task-definition.json`.
-5. The GitHub role trust policy needs the owner and repo **ID numbers** in its `sub` line (see Part B2 in the AWS guide). For this repo: owner ID `113240252`, repo ID `1477315855`, so the line is `repo:d-hackmt@113240252/mordern-route-batch-Enterprise-document-intelligent-system@1477315855:*`. Without the numbers the sign-in fails with "Not authorized".
-6. Every IAM policy, the ECR repo, the secret and the log group must be in the **same region** as `AWS_REGION` in `deploy.yml`.
-7. After the class, delete everything using Step 7 of the AWS guide.
+2. One task, **no disk volume**: accounts, chats and uploads are erased on every restart or redeploy. Fine for a class demo.
+3. No load balancer, plain `http` on port 8080.
+4. `.env` is not in the image; keys come from Secrets Manager (`GROQ_API_KEY`, `HF_TOKEN`).
+5. Everyone shares the one Groq key, so many students at once can hit its rate limit.
+6. Cost is a few dollars at most (Fargate is not in the free allowance). A $5 budget alert was recommended in Step 0 of the guide. Always run the cleanup guide after the class.
