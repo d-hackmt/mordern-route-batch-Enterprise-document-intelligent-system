@@ -87,6 +87,20 @@ This role lets AWS download your app, read your secret and write logs.
 
 This lets GitHub put your app on AWS. No password or key is needed.
 
+> **Do this first (10 seconds):** get your GitHub **owner ID** and **repo ID** now, before you create the role. Open `https://api.github.com/repos/OWNER/REPO_NAME` in your browser, copy the top `"id"` (repo ID) and the `"id"` inside `"owner"` (owner ID), and write them down. You need them in Part B2. Details are in the section "How to find your own two numbers" below.
+
+**This project's values (already looked up, use these):**
+
+| What | Value |
+| --- | --- |
+| GitHub owner | `d-hackmt` |
+| Owner ID | `113240252` |
+| Repository | `mordern-route-batch-Enterprise-document-intelligent-system` |
+| Repo ID | `1477315855` |
+| Full `sub` line | `repo:d-hackmt@113240252/mordern-route-batch-Enterprise-document-intelligent-system@1477315855:*` |
+
+If you use a different GitHub account or repo, look up your own numbers with the link above.
+
 **Part A: add GitHub as a trusted sign-in**
 1. IAM -> **Identity providers** -> **Add provider**.
 2. Provider type: **OpenID Connect**.
@@ -103,9 +117,9 @@ This lets GitHub put your app on AWS. No password or key is needed.
 7. Click **Next**. Do not tick any policy. Click **Next**.
 8. Role name: `edis-github-deploy`. Click **Create role**.
 
-**Part B2: fix the trust policy (do not skip, this caused the "Not authorized" error)**
+**Part B2: set the trust policy with your two ID numbers (do not skip)**
 
-The wizard writes the repo name in the old style. This GitHub account sends it with ID numbers, so the sign-in is refused. Fix it once:
+The wizard writes the repo name without ID numbers, but GitHub sends it with them, so AWS would refuse the sign-in. Use the two numbers you wrote down. Do this once:
 
 1. Open the role `edis-github-deploy` -> **Trust relationships** tab -> **Edit trust policy**.
 2. Find the line that starts with `"token.actions.githubusercontent.com:sub"`.
@@ -130,7 +144,32 @@ The wizard writes the repo name in the old style. This GitHub account sends it w
 
 5. Click **Update policy**.
 
-Where the two numbers come from: `113240252` is the GitHub owner ID and `1477315855` is the repository ID. If you use a different GitHub account or repo, find your own numbers: run the workflow once and look at the red error, or open `https://api.github.com/users/<owner>` and `https://api.github.com/repos/<owner>/<repo>` in a browser and read the `"id"` (works for public repos). The first line of `sub` always has the form `repo:<owner>@<owner-id>/<repo>@<repo-id>:*`.
+**How to find your own two numbers (owner ID and repo ID)**
+
+The `sub` line always looks like this. Replace the 3 parts in capital letters with your own:
+
+```
+repo:OWNER@OWNER_ID/REPO_NAME@REPO_ID:*
+```
+
+- `OWNER` = your GitHub username or organization name (the first part of your repo URL).
+- `REPO_NAME` = the repository name (the second part of the URL).
+- `OWNER_ID` and `REPO_ID` = two numbers. GitHub gives each user and each repo a number. Find them like this:
+
+**Method 1: in the browser (easiest, for a public repo). Do this before you create the role.**
+1. Open `https://api.github.com/repos/OWNER/REPO_NAME` (type your own names). Example: `https://api.github.com/repos/d-hackmt/mordern-route-batch-Enterprise-document-intelligent-system`
+2. You see a page of text. Near the top find the line `"id": 1477315855,` . That is the **REPO_ID**.
+3. A few lines below, inside `"owner": { ... }`, find `"id": 113240252,` . That is the **OWNER_ID**.
+4. Do not mix them up: the first `"id"` (at the very top, outside `owner`) is the repo, the one inside `owner` is the owner.
+
+**Method 2: if the repo is private** (the page above shows "Not Found"). Install the GitHub CLI (`gh`), run `gh auth login`, then:
+```
+gh api repos/OWNER/REPO_NAME --jq "{repo_id: .id, owner_id: .owner.id}"
+```
+
+**Why is this needed?** The AWS wizard writes the old form `repo:OWNER/REPO_NAME:...` without the numbers. GitHub now sends the form with the numbers, so the two do not match and AWS says "Not authorized to perform sts:AssumeRoleWithWebIdentity". If you see that error, this is almost always the reason.
+
+For this project the numbers are `113240252` (owner `d-hackmt`) and `1477315855` (repo).
 
 **Part C: give it permissions**
 1. Open the role `edis-github-deploy`. Click **Add permissions** -> **Create inline policy** -> **JSON** tab.

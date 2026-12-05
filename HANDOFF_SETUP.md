@@ -138,6 +138,6 @@ Things to know:
 2. There is **one task and no disk volume**. Accounts, chats and uploaded files are erased whenever the task restarts or is redeployed. This is fine for a one-time class demo.
 3. There is no load balancer. The app is reached at `http://<task-public-ip>:8080`, and the IP changes after every deploy.
 4. `.env` is not in the image. The keys come from Secrets Manager. The task definition lives in `deploy/task-definition.json`.
-5. The GitHub role trust policy needs the owner and repo **ID numbers** in its `sub` line (see Part B2 in the AWS guide). Without them the sign-in fails with "Not authorized".
+5. The GitHub role trust policy needs the owner and repo **ID numbers** in its `sub` line (see Part B2 in the AWS guide). For this repo: owner ID `113240252`, repo ID `1477315855`, so the line is `repo:d-hackmt@113240252/mordern-route-batch-Enterprise-document-intelligent-system@1477315855:*`. Without the numbers the sign-in fails with "Not authorized".
 6. Every IAM policy, the ECR repo, the secret and the log group must be in the **same region** as `AWS_REGION` in `deploy.yml`.
 7. After the class, delete everything using Step 7 of the AWS guide.
